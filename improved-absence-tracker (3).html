@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Absence Management System - Cloud Edition</title>
+    
+    <!-- Supabase Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f3f4f6;
+            --bg-tertiary: #e5e7eb;
+            --text-primary: #111827;
+            --text-secondary: #4b5563;
+            --text-tertiary: #6b7280;
+            --border: #d1d5db;
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #1f2937;
+            --bg-secondary: #111827;
+            --bg-tertiary: #374151;
+            --text-primary: #f9fafb;
+            --text-secondary: #d1d5db;
+            --text-tertiary: #9ca3af;
+            --border: #4b5563;
+            --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            transition: all 0.3s ease;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Connection Status */
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 1000;
+            transition: all 0.3s;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .connection-status.connected {
+            background: var(--success);
+            color: white;
+        }
+
+        .connection-status.connecting {
+            background: var(--warning);
+            color: white;
+        }
+
+        .connection-status.error {
+            background: var(--danger);
+            color: white;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: white;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        /* Real-time Update Notification */
+        .update-notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background: var(--info);
+            color: white;
+            border-radius: 8px;
+            box-shadow: var(--shadow-lg);
+            display: none;
+            animation: slideIn 0.3s;
+            z-index: 1000;
+        }
+
+        .update-notification.show {
+            display: block;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-primary);
+            border-radius: 12px;
+            padding: 20px 30px;
+            margin-bottom: 30px;
+            box-shadow: var(--shadow);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .sync-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--text-tertiary);
+        }
+
+        .sync-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        /* Navigation Tabs */
+        .nav-tabs {
+            background: var(--bg-primary);
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 30px;
+            box-shadow: var(--shadow);
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+        }
+
+        .nav-tab {
+            padding: 12px 24px;
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text-secondary);
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+
+        .nav-tab:hover {
+            background: var(--bg-secondary);
+        }
+
+        .nav-tab.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* Content Sections */
+        .content-section {
+            display: none;
+        }
+
+        .content-section.active {
+            display: block;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: var(--bg-primary);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .stat-card.updating::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 2px;
+            background: var(--primary);
+            animation: slideAcross 1s;
+        }
+
+        @keyframes slideAcross {
+            to { left: 100%; }
+        }
+
+        .stat-icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            transition: all 0.3s;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        /* Forms and Tables */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .form-input,
+        .form-select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 16px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .table-container {
+            background: var(--bg-primary);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: var(--shadow);
+            overflow-x: auto;
+            margin-bottom: 30px;
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .table th {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 2px solid var(--border);
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .table td {
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+        }
+
+        .table tr {
+            transition: all 0.3s;
+        }
+
+        .table tr.new-row {
+            animation: highlightRow 2s;
+        }
+
+        @keyframes highlightRow {
+            0% { background: rgba(99, 102, 241, 0.2); }
+            100% { background: transparent; }
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-success {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+
+        .badge-warning {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+        }
+
+        .badge-danger {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 3px solid var(--border);
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9998;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        /* Active Users */
+        .active-users {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .active-user-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 20px;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .connection-status {
+                top: auto;
+                bottom: 60px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Connection Status Indicator -->
+    <div id="connectionStatus" class="connection-status connecting">
+        <div class="status-dot"></div>
+        <span id="statusText">Connecting...</span>
+    </div>
+
+    <!-- Real-time Update Notification -->
+    <div id="updateNotification" class="update-notification">
+        <span id="updateMessage">Data updated by another user</span>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div style="text-align: center;">
+            <div class="spinner"></div>
+            <p style="color: white; margin-top: 20px;">Syncing with cloud...</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-left">
+                <div class="logo">📊 Absence Tracker</div>
+                <div class="sync-indicator">
+                    <div class="sync-dot"></div>
+                    <span id="syncTime">Real-time sync active</span>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="active-users">
+                    <div class="active-user-dot"></div>
+                    <span id="activeUsers">1 user online</span>
+                </div>
+                <button class="btn btn-success" onclick="refreshData()">
+                    🔄 Refresh
+                </button>
+                <label class="theme-toggle">
+                    <input type="checkbox" onchange="toggleTheme()">
+                    <span class="theme-slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="switchTab('dashboard')">Dashboard</button>
+            <button class="nav-tab" onclick="switchTab('employees')">Employees</button>
+            <button class="nav-tab" onclick="switchTab('absences')">Add Absence</button>
+            <button class="nav-tab" onclick="switchTab('reports')">Reports</button>
+            <button class="nav-tab" onclick="switchTab('calendar-sync')">📅 Calendar Sync</button>
+        </div>
+
+        <!-- Dashboard Section -->
+        <div id="dashboard" class="content-section active">
+            <div class="stats-grid">
+                <div class="stat-card" id="employeeCard">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-value" id="totalEmployees">0</div>
+                    <div class="stat-label">Total Employees</div>
+                </div>
+                <div class="stat-card" id="vacationCard">
+                    <div class="stat-icon">🏖️</div>
+                    <div class="stat-value" id="vacationTotal">0</div>
+                    <div class="stat-label">Total Vacation Days</div>
+                </div>
+                <div class="stat-card" id="sickCard">
+                    <div class="stat-icon">🤒</div>
+                    <div class="stat-value" id="sickTotal">0</div>
+                    <div class="stat-label">Total Sick Days</div>
+                </div>
+                <div class="stat-card" id="otherCard">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-value" id="otherTotal">0</div>
+                    <div class="stat-label">Other Absences</div>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <h3>Recent Activity (Live Updates)</h3>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Employee</th>
+                            <th>Type</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentActivity">
+                        <tr>
+                            <td colspan="5" style="text-align: center;">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Employees Section -->
+        <div id="employees" class="content-section">
+            <div class="table-container">
+                <h2>Employee List (Real-time)</h2>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Department</th>
+                            <th>Role</th>
+                            <th>Vacation</th>
+                            <th>Sick</th>
+                            <th>Other</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="employeeTable">
+                        <tr>
+                            <td colspan="7" style="text-align: center;">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Add Absence Section -->
+        <div id="absences" class="content-section">
+            <div class="table-container">
+                <h2>Add New Absence</h2>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Employee</label>
+                        <select class="form-select" id="absenceEmployee">
+                            <option value="">-- Select Employee --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Type</label>
+                        <select class="form-select" id="absenceType">
+                            <option value="vacation">Vacation</option>
+                            <option value="sick">Sick Leave</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Start Date</label>
+                        <input type="date" class="form-input" id="startDate">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">End Date</label>
+                        <input type="date" class="form-input" id="endDate">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Notes (Optional)</label>
+                    <input type="text" class="form-input" id="absenceNotes" placeholder="Enter any notes...">
+                </div>
+                <button class="btn btn-primary" onclick="addAbsence()">Add Absence</button>
+            </div>
+
+            <div class="table-container" style="margin-top: 30px;">
+                <h3>Today's Absences</h3>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Employee</th>
+                            <th>Type</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody id="todayAbsences">
+                        <tr>
+                            <td colspan="3" style="text-align: center;">No absences today</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Reports Section -->
+        <div id="reports" class="content-section">
+            <div class="table-container">
+                <h2>Department Summary</h2>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Department</th>
+                            <th>Employees</th>
+                            <th>Total Vacation</th>
+                            <th>Total Sick</th>
+                            <th>Total Other</th>
+                            <th>Grand Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="deptSummary">
+                        <tr>
+                            <td colspan="6" style="text-align: center;">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Google Calendar Sync Section -->
+        <div id="calendar-sync" class="content-section">
+            <div class="table-container">
+                <h2>📅 Google Calendar Integration</h2>
+                
+                <!-- Connection Status -->
+                <div style="padding: 20px; background: var(--bg-tertiary); border-radius: 8px; margin-bottom: 20px;">
+                    <h3>Connection Status</h3>
+                    <div id="gcal-status" style="display: flex; align-items: center; gap: 10px; margin: 15px 0;">
+                        <div id="gcal-status-dot" style="width: 12px; height: 12px; border-radius: 50%; background: var(--danger);"></div>
+                        <span id="gcal-status-text">Not Connected</span>
+                    </div>
+                    <button class="btn btn-primary" onclick="authorizeGoogleCalendar()">Connect Google Calendar</button>
+                    <button class="btn btn-secondary" onclick="signOutGoogle()" style="display: none;" id="signOutBtn">Disconnect</button>
+                </div>
+
+                <!-- Calendar Selection -->
+                <div style="padding: 20px; background: var(--bg-tertiary); border-radius: 8px; margin-bottom: 20px; display: none;" id="calendar-selection">
+                    <h3>Select Calendar</h3>
+                    <div class="form-group">
+                        <label class="form-label">Choose which calendar to sync:</label>
+                        <select class="form-select" id="calendarList" style="max-width: 400px;">
+                            <option value="">Loading calendars...</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" onclick="selectCalendar()">Use This Calendar</button>
+                </div>
+
+                <!-- Sync Options -->
+                <div style="padding: 20px; background: var(--bg-tertiary); border-radius: 8px; margin-bottom: 20px; display: none;" id="sync-options">
+                    <h3>Sync Settings</h3>
+                    <div style="margin: 20px 0;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                            <input type="checkbox" id="autoSync" checked>
+                            <span>Enable automatic two-way sync</span>
+                        </label>
+                        <p style="font-size: 12px; color: var(--text-tertiary); margin-top: 5px;">
+                            When enabled, changes in Google Calendar will automatically sync to the database and vice versa
+                        </p>
+                    </div>
+                    <div style="margin: 20px 0;">
+                        <label class="form-label">Sync Keywords (comma-separated):</label>
+                        <input type="text" class="form-input" id="syncKeywords" value="vacation, sick, PTO, absent, leave" style="max-width: 400px;">
+                        <p style="font-size: 12px; color: var(--text-tertiary); margin-top: 5px;">
+                            Only calendar events containing these keywords will be synced
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Pending Sync Items -->
+                <div style="padding: 20px; background: var(--bg-tertiary); border-radius: 8px; margin-bottom: 20px; display: none;" id="pending-sync">
+                    <h3>Pending Calendar Events</h3>
+                    <p>These events were found in your Google Calendar but not in the database:</p>
+                    <table class="table" style="margin-top: 20px;">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Event Title</th>
+                                <th>Detected Employee</th>
+                                <th>Type</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pendingSyncItems">
+                            <tr>
+                                <td colspan="5" style="text-align: center;">No pending items</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div style="margin-top: 20px;">
+                        <button class="btn btn-success" onclick="syncAllPending()">Sync All to Database</button>
+                        <button class="btn btn-secondary" onclick="clearPending()">Clear Pending</button>
+                    </div>
+                </div>
+
+                <!-- Sync History -->
+                <div style="padding: 20px; background: var(--bg-tertiary); border-radius: 8px;">
+                    <h3>Sync History</h3>
+                    <table class="table" style="margin-top: 20px;">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Direction</th>
+                                <th>Event</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="syncHistory">
+                            <tr>
+                                <td colspan="4" style="text-align: center;">No sync history yet</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google Calendar API -->
+    <script src="https://apis.google.com/js/api.js"></script>
+    <script src="https://accounts.google.com/gsi/client"></script>
+
+    <script>
+        // ========== SUPABASE CONFIGURATION (HARDCODED) ==========
+        const SUPABASE_URL = 'https://qvuajgqvnrbsbgaymzus.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2dWFqZ3F2bnJic2JnYXltenVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTUwMjAyOTIsImV4cCI6MjA3MDU5NjI5Mn0.SytitaUe4Cpj02anYeU6gMSJT_hn9YyOY_Khm_p94SI';
+        
+        // ========== GOOGLE CALENDAR CONFIGURATION ==========
+        // You need to get these from Google Cloud Console
+        const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com'; // Replace with your Client ID
+        const GOOGLE_API_KEY = 'YOUR_GOOGLE_API_KEY'; // Replace with your API Key
+        const DISCOVERY_DOCS = ['https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest'];
+        const SCOPES = 'https://www.googleapis.com/auth/calendar';
+        
+        // Initialize Supabase client
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        // Global variables
+        let employees = [];
+        let absences = [];
+        let realtimeChannel = null;
+        let activeUserCount = 1;
+        let googleAuth = null;
+        let selectedCalendarId = null;
+        let pendingCalendarEvents = [];
+        let syncHistory = [];
+
+        // ========== INITIALIZATION ==========
+        window.onload = async function() {
+            await initializeApp();
+            initializeGoogleCalendar();
+        };
+
+        async function initializeApp() {
+            try {
+                updateConnectionStatus('connecting', 'Connecting...');
+                
+                // Setup database and load data
+                await setupDatabase();
+                await loadAllData();
+                
+                // Setup real-time subscriptions
+                setupRealtimeSubscriptions();
+                
+                // Initialize UI
+                populateEmployeeSelects();
+                updateAllDisplays();
+                
+                // Update connection status
+                updateConnectionStatus('connected', 'Connected');
+                
+                // Check for saved theme
+                const savedTheme = localStorage.getItem('theme');
+                if (savedTheme === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                    document.querySelector('.theme-toggle input').checked = true;
+                }
+                
+            } catch (error) {
+                console.error('Initialization error:', error);
+                updateConnectionStatus('error', 'Connection Error');
+                alert('Failed to connect to database. Please check your internet connection and refresh the page.');
+            }
+        }
+
+        // ========== DATABASE SETUP ==========
+        async function setupDatabase() {
+            try {
+                // Check if tables exist using REST API
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/employees?limit=1`, {
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.status === 404 || response.status === 400) {
+                    console.error('Tables not found. Please create them in Supabase.');
+                    alert('Database tables not found. Please run the setup SQL in Supabase:\n\n' +
+                          '1. Go to your Supabase SQL Editor\n' +
+                          '2. Create the employees and absences tables\n' +
+                          '3. Import your historical data\n' +
+                          '4. Refresh this page');
+                    return false;
+                }
+                
+                const data = await response.json();
+                
+                if (Array.isArray(data) && data.length === 0) {
+                    console.error('No employees found in database.');
+                    alert('No employees found. Please import your employee data into Supabase.');
+                    return false;
+                }
+                
+                console.log('Database connected successfully');
+                return true;
+                
+            } catch (error) {
+                console.error('Database connection error:', error);
+                alert('Failed to connect to database. Please check your internet connection.');
+                return false;
+            }
+        }
+
+        // ========== DATA LOADING (Fixed for browser compatibility) ==========
+        async function loadAllData() {
+            try {
+                await loadEmployees();
+                await loadAbsences();
+            } catch (error) {
+                console.error('Error loading data:', error);
+            }
+        }
+
+        async function loadEmployees() {
+            try {
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/employees?order=name`, {
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=representation'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                employees = data || [];
+                console.log('Loaded employees:', employees.length);
+                
+                if (employees.length === 0) {
+                    console.warn('No employees found in database');
+                }
+                
+            } catch (error) {
+                console.error('Error loading employees:', error);
+                alert('Failed to load employee data. Please refresh the page.');
+            }
+        }
+
+        async function loadAbsences() {
+            try {
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/absences?order=created_at.desc&limit=100`, {
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=representation'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                absences = data || [];
+                console.log('Loaded absences:', absences.length);
+                
+            } catch (error) {
+                console.error('Error loading absences:', error);
+                absences = [];
+            }
+        }
+
+        // ========== POLLING FOR UPDATES (Alternative to WebSockets) ==========
+        function setupRealtimeSubscriptions() {
+            console.log('WebSocket blocked - using polling mode instead');
+            
+            // Store last known data for comparison
+            let lastEmployeeData = JSON.stringify(employees);
+            let lastAbsenceCount = absences.length;
+            
+            // Poll for updates every 5 seconds
+            setInterval(async () => {
+                try {
+                    // Check for employee updates
+                    const prevEmployees = [...employees];
+                    await loadEmployees();
+                    
+                    if (JSON.stringify(employees) !== lastEmployeeData) {
+                        console.log('Employee changes detected via polling');
+                        
+                        // Find what changed
+                        let changedEmployee = null;
+                        for (let i = 0; i < employees.length; i++) {
+                            const prev = prevEmployees.find(e => e.id === employees[i].id);
+                            if (!prev || JSON.stringify(prev) !== JSON.stringify(employees[i])) {
+                                changedEmployee = employees[i];
+                                break;
+                            }
+                        }
+                        
+                        // Update displays
+                        updateStats();
+                        updateEmployeeTable();
+                        updateDepartmentSummary();
+                        
+                        // Show notification
+                        if (changedEmployee) {
+                            showUpdateNotification(`Data updated for ${changedEmployee.name}`);
+                        } else {
+                            showUpdateNotification('Employee data updated');
+                        }
+                        
+                        // Animate cards
+                        animateStatCard('employeeCard');
+                        animateStatCard('vacationCard');
+                        animateStatCard('sickCard');
+                        animateStatCard('otherCard');
+                        
+                        lastEmployeeData = JSON.stringify(employees);
+                    }
+                    
+                    // Check for absence updates
+                    const prevAbsenceCount = lastAbsenceCount;
+                    await loadAbsences();
+                    
+                    if (absences.length !== prevAbsenceCount) {
+                        console.log('Absence changes detected via polling');
+                        
+                        // Update displays
+                        updateRecentActivity();
+                        updateTodayAbsences();
+                        
+                        // Show notification
+                        if (absences.length > prevAbsenceCount) {
+                            const newAbsence = absences[0]; // Most recent
+                            const employee = employees.find(e => e.id === newAbsence.employee_id);
+                            showUpdateNotification(`New absence added for ${employee?.name || 'Unknown'}`);
+                        }
+                        
+                        lastAbsenceCount = absences.length;
+                    }
+                    
+                    // Update sync indicator
+                    document.getElementById('syncTime').textContent = 'Last sync: ' + new Date().toLocaleTimeString();
+                    
+                } catch (error) {
+                    console.error('Polling error:', error);
+                }
+            }, 5000); // Poll every 5 seconds
+            
+            // Initial sync indicator
+            document.getElementById('syncTime').textContent = 'Auto-sync every 5 seconds';
+            
+            // Note: Active user count won't work without WebSockets
+            document.getElementById('activeUsers').style.display = 'none';
+        }
+
+        // ========== UI UPDATE FUNCTIONS ==========
+        function updateAllDisplays() {
+            updateStats();
+            updateEmployeeTable();
+            updateRecentActivity();
+            updateDepartmentSummary();
+            updateTodayAbsences();
+        }
+
+        function updateStats() {
+            const totalVacation = employees.reduce((sum, emp) => sum + (emp.vacation_days || 0), 0);
+            const totalSick = employees.reduce((sum, emp) => sum + (emp.sick_days || 0), 0);
+            const totalOther = employees.reduce((sum, emp) => sum + (emp.other_days || 0), 0);
+            
+            document.getElementById('totalEmployees').textContent = employees.length;
+            document.getElementById('vacationTotal').textContent = totalVacation;
+            document.getElementById('sickTotal').textContent = totalSick;
+            document.getElementById('otherTotal').textContent = totalOther;
+        }
+
+        function updateEmployeeTable() {
+            const tbody = document.getElementById('employeeTable');
+            tbody.innerHTML = '';
+            
+            employees.forEach(emp => {
+                const total = (emp.vacation_days || 0) + (emp.sick_days || 0) + (emp.other_days || 0);
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${emp.name}</td>
+                    <td>${emp.dept}</td>
+                    <td>${emp.role}</td>
+                    <td><span class="badge badge-success">${emp.vacation_days || 0}</span></td>
+                    <td><span class="badge badge-warning">${emp.sick_days || 0}</span></td>
+                    <td><span class="badge badge-danger">${emp.other_days || 0}</span></td>
+                    <td><strong>${total}</strong></td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function updateRecentActivity() {
+            const tbody = document.getElementById('recentActivity');
+            const recent = absences.slice(0, 10);
+            
+            if (recent.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No recent activity</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = '';
+            recent.forEach(absence => {
+                const employee = employees.find(e => e.id === absence.employee_id);
+                if (employee) {
+                    const time = new Date(absence.created_at).toLocaleTimeString();
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${time}</td>
+                        <td>${employee.name}</td>
+                        <td><span class="badge badge-${absence.type === 'vacation' ? 'success' : absence.type === 'sick' ? 'warning' : 'danger'}">${absence.type}</span></td>
+                        <td>${absence.date}</td>
+                        <td><span class="badge badge-success">Approved</span></td>
+                    `;
+                    tbody.appendChild(row);
+                }
+            });
+        }
+
+        function updateDepartmentSummary() {
+            const tbody = document.getElementById('deptSummary');
+            const depts = {};
+            
+            employees.forEach(emp => {
+                if (!depts[emp.dept]) {
+                    depts[emp.dept] = { 
+                        count: 0, 
+                        vacation: 0, 
+                        sick: 0, 
+                        other: 0 
+                    };
+                }
+                depts[emp.dept].count++;
+                depts[emp.dept].vacation += emp.vacation_days || 0;
+                depts[emp.dept].sick += emp.sick_days || 0;
+                depts[emp.dept].other += emp.other_days || 0;
+            });
+            
+            tbody.innerHTML = '';
+            Object.keys(depts).forEach(dept => {
+                const d = depts[dept];
+                const total = d.vacation + d.sick + d.other;
+                const row = `
+                    <tr>
+                        <td>${dept}</td>
+                        <td>${d.count}</td>
+                        <td>${d.vacation}</td>
+                        <td>${d.sick}</td>
+                        <td>${d.other}</td>
+                        <td><strong>${total}</strong></td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        function updateTodayAbsences() {
+            const tbody = document.getElementById('todayAbsences');
+            const today = new Date().toISOString().split('T')[0];
+            const todayAbsences = absences.filter(a => a.date === today);
+            
+            if (todayAbsences.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" style="text-align: center;">No absences today</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = '';
+            todayAbsences.forEach(absence => {
+                const employee = employees.find(e => e.id === absence.employee_id);
+                if (employee) {
+                    const row = `
+                        <tr>
+                            <td>${employee.name}</td>
+                            <td><span class="badge badge-${absence.type === 'vacation' ? 'success' : absence.type === 'sick' ? 'warning' : 'danger'}">${absence.type}</span></td>
+                            <td>${absence.notes || '-'}</td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += row;
+                }
+            });
+        }
+
+        function populateEmployeeSelects() {
+            const select = document.getElementById('absenceEmployee');
+            if (select) {
+                select.innerHTML = '<option value="">-- Select Employee --</option>';
+                employees.forEach(emp => {
+                    const option = document.createElement('option');
+                    option.value = emp.id;
+                    option.textContent = `${emp.name} (${emp.dept})`;
+                    select.appendChild(option);
+                });
+            }
+        }
+
+        function updateActiveUsers() {
+            document.getElementById('activeUsers').textContent = 
+                activeUserCount === 1 ? '1 user online' : `${activeUserCount} users online`;
+        }
+
+        // ========== UI HELPER FUNCTIONS ==========
+        function switchTab(tabName) {
+            document.querySelectorAll('.content-section').forEach(section => {
+                section.classList.remove('active');
+            });
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function toggleTheme() {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+        }
+
+        function updateConnectionStatus(status, text) {
+            const statusEl = document.getElementById('connectionStatus');
+            const textEl = document.getElementById('statusText');
+            
+            statusEl.className = 'connection-status ' + status;
+            textEl.textContent = text;
+        }
+
+        function showUpdateNotification(message) {
+            const notification = document.getElementById('updateNotification');
+            const messageEl = document.getElementById('updateMessage');
+            
+            messageEl.textContent = message;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        function animateStatCard(cardId) {
+            const card = document.getElementById(cardId);
+            if (card) {
+                card.classList.add('updating');
+                setTimeout(() => {
+                    card.classList.remove('updating');
+                }, 1000);
+            }
+        }
+
+        function showLoading() {
+            document.getElementById('loadingOverlay').classList.add('active');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.remove('active');
+        }
+
+        // ========== ACTION FUNCTIONS (Fixed for browser compatibility) ==========
+        async function addAbsence() {
+            const employeeId = parseInt(document.getElementById('absenceEmployee').value);
+            const type = document.getElementById('absenceType').value;
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value || startDate;
+            const notes = document.getElementById('absenceNotes').value;
+            
+            if (!employeeId || !startDate) {
+                alert('Please select an employee and date');
+                return;
+            }
+            
+            showLoading();
+            
+            try {
+                // Calculate number of days
+                const start = new Date(startDate);
+                const end = new Date(endDate);
+                const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + 1;
+                
+                // Get current employee data
+                const employee = employees.find(e => e.id === employeeId);
+                if (!employee) {
+                    throw new Error('Employee not found');
+                }
+                
+                // Calculate new totals
+                const updates = {
+                    vacation_days: employee.vacation_days || 0,
+                    sick_days: employee.sick_days || 0,
+                    other_days: employee.other_days || 0
+                };
+                
+                if (type === 'vacation') {
+                    updates.vacation_days += days;
+                } else if (type === 'sick') {
+                    updates.sick_days += days;
+                } else {
+                    updates.other_days += days;
+                }
+                
+                // Update employee using REST API
+                const updateResponse = await fetch(`${SUPABASE_URL}/rest/v1/employees?id=eq.${employeeId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=representation'
+                    },
+                    body: JSON.stringify(updates)
+                });
+                
+                if (!updateResponse.ok) {
+                    throw new Error('Failed to update employee');
+                }
+                
+                // Add absence records
+                const absenceRecords = [];
+                for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+                    absenceRecords.push({
+                        employee_id: employeeId,
+                        type: type,
+                        date: new Date(d).toISOString().split('T')[0],
+                        notes: notes || null
+                    });
+                }
+                
+                const absenceResponse = await fetch(`${SUPABASE_URL}/rest/v1/absences`, {
+                    method: 'POST',
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=representation'
+                    },
+                    body: JSON.stringify(absenceRecords)
+                });
+                
+                if (!absenceResponse.ok) {
+                    throw new Error('Failed to add absence records');
+                }
+                
+                // Update local data
+                employee.vacation_days = updates.vacation_days;
+                employee.sick_days = updates.sick_days;
+                employee.other_days = updates.other_days;
+                
+                // Clear form
+                document.getElementById('absenceEmployee').value = '';
+                document.getElementById('startDate').value = '';
+                document.getElementById('endDate').value = '';
+                document.getElementById('absenceNotes').value = '';
+                
+                // Reload data to ensure sync
+                await loadAllData();
+                updateAllDisplays();
+                
+                hideLoading();
+                alert('Absence added successfully! Data will sync across all devices.');
+                
+            } catch (error) {
+                hideLoading();
+                console.error('Error adding absence:', error);
+                alert('Error adding absence: ' + error.message);
+            }
+        }
+
+        async function refreshData() {
+            showLoading();
+            await loadAllData();
+            updateAllDisplays();
+            hideLoading();
+            showUpdateNotification('Data refreshed');
+        }
+
+        // ========== GOOGLE CALENDAR INTEGRATION ==========
+        function initializeGoogleCalendar() {
+            if (GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com') {
+                console.log('Google Calendar integration not configured. Please add your API credentials.');
+                document.getElementById('gcal-status-text').textContent = 'Not configured - Add API credentials';
+                return;
+            }
+
+            gapi.load('client:auth2', () => {
+                gapi.client.init({
+                    apiKey: GOOGLE_API_KEY,
+                    clientId: GOOGLE_CLIENT_ID,
+                    discoveryDocs: DISCOVERY_DOCS,
+                    scope: SCOPES
+                }).then(() => {
+                    // Listen for sign-in state changes
+                    gapi.auth2.getAuthInstance().isSignedIn.listen(updateSigninStatus);
+                    
+                    // Handle initial sign-in state
+                    updateSigninStatus(gapi.auth2.getAuthInstance().isSignedIn.get());
+                }).catch(error => {
+                    console.error('Error initializing Google Calendar:', error);
+                    document.getElementById('gcal-status-text').textContent = 'Initialization failed';
+                });
+            });
+        }
+
+        function updateSigninStatus(isSignedIn) {
+            const statusDot = document.getElementById('gcal-status-dot');
+            const statusText = document.getElementById('gcal-status-text');
+            const signOutBtn = document.getElementById('signOutBtn');
+            const calendarSelection = document.getElementById('calendar-selection');
+            const syncOptions = document.getElementById('sync-options');
+            const pendingSync = document.getElementById('pending-sync');
+
+            if (isSignedIn) {
+                statusDot.style.background = 'var(--success)';
+                statusText.textContent = 'Connected to Google Calendar';
+                signOutBtn.style.display = 'inline-block';
+                calendarSelection.style.display = 'block';
+                
+                // Load calendars
+                loadCalendarList();
+                
+                // Check for saved calendar preference
+                const savedCalendarId = localStorage.getItem('selectedCalendarId');
+                if (savedCalendarId) {
+                    selectedCalendarId = savedCalendarId;
+                    syncOptions.style.display = 'block';
+                    pendingSync.style.display = 'block';
+                    checkForCalendarEvents();
+                }
+            } else {
+                statusDot.style.background = 'var(--danger)';
+                statusText.textContent = 'Not Connected';
+                signOutBtn.style.display = 'none';
+                calendarSelection.style.display = 'none';
+                syncOptions.style.display = 'none';
+                pendingSync.style.display = 'none';
+            }
+        }
+
+        function authorizeGoogleCalendar() {
+            gapi.auth2.getAuthInstance().signIn();
+        }
+
+        function signOutGoogle() {
+            gapi.auth2.getAuthInstance().signOut();
+            selectedCalendarId = null;
+            localStorage.removeItem('selectedCalendarId');
+        }
+
+        async function loadCalendarList() {
+            try {
+                const response = await gapi.client.calendar.calendarList.list();
+                const calendars = response.result.items;
+                
+                const select = document.getElementById('calendarList');
+                select.innerHTML = '<option value="">-- Select Calendar --</option>';
+                
+                calendars.forEach(calendar => {
+                    const option = document.createElement('option');
+                    option.value = calendar.id;
+                    option.textContent = calendar.summary;
+                    if (calendar.primary) {
+                        option.textContent += ' (Primary)';
+                    }
+                    select.appendChild(option);
+                });
+                
+                // Set saved selection if exists
+                const savedCalendarId = localStorage.getItem('selectedCalendarId');
+                if (savedCalendarId) {
+                    select.value = savedCalendarId;
+                }
+                
+            } catch (error) {
+                console.error('Error loading calendars:', error);
+            }
+        }
+
+        function selectCalendar() {
+            const calendarId = document.getElementById('calendarList').value;
+            if (!calendarId) {
+                alert('Please select a calendar');
+                return;
+            }
+            
+            selectedCalendarId = calendarId;
+            localStorage.setItem('selectedCalendarId', calendarId);
+            
+            document.getElementById('sync-options').style.display = 'block';
+            document.getElementById('pending-sync').style.display = 'block';
+            
+            checkForCalendarEvents();
+        }
+
+        async function checkForCalendarEvents() {
+            if (!selectedCalendarId) return;
+            
+            try {
+                const keywords = document.getElementById('syncKeywords').value.split(',').map(k => k.trim());
+                
+                // Get events from the last 3 months to today
+                const timeMin = new Date();
+                timeMin.setMonth(timeMin.getMonth() - 3);
+                
+                const response = await gapi.client.calendar.events.list({
+                    'calendarId': selectedCalendarId,
+                    'timeMin': timeMin.toISOString(),
+                    'timeMax': new Date().toISOString(),
+                    'showDeleted': false,
+                    'singleEvents': true,
+                    'orderBy': 'startTime'
+                });
+                
+                const events = response.result.items;
+                pendingCalendarEvents = [];
+                
+                if (events && events.length > 0) {
+                    for (const event of events) {
+                        // Check if event contains any keywords
+                        const eventText = (event.summary + ' ' + (event.description || '')).toLowerCase();
+                        const hasKeyword = keywords.some(keyword => eventText.includes(keyword.toLowerCase()));
+                        
+                        if (hasKeyword) {
+                            // Try to match employee name
+                            const matchedEmployee = findEmployeeInText(eventText);
+                            
+                            // Check if this absence already exists in database
+                            const eventDate = event.start.date || event.start.dateTime.split('T')[0];
+                            const exists = await checkAbsenceExists(matchedEmployee?.id, eventDate);
+                            
+                            if (!exists && matchedEmployee) {
+                                pendingCalendarEvents.push({
+                                    id: event.id,
+                                    date: eventDate,
+                                    title: event.summary,
+                                    employee: matchedEmployee,
+                                    type: detectAbsenceType(eventText),
+                                    googleEvent: event
+                                });
+                            }
+                        }
+                    }
+                }
+                
+                updatePendingSyncTable();
+                
+            } catch (error) {
+                console.error('Error checking calendar events:', error);
+            }
+        }
+
+        function findEmployeeInText(text) {
+            text = text.toLowerCase();
+            for (const emp of employees) {
+                if (text.includes(emp.name.toLowerCase())) {
+                    return emp;
+                }
+                // Also check first name only
+                const firstName = emp.name.split(' ')[0].toLowerCase();
+                if (text.includes(firstName) && firstName.length > 3) {
+                    return emp;
+                }
+            }
+            return null;
+        }
+
+        function detectAbsenceType(text) {
+            text = text.toLowerCase();
+            if (text.includes('sick') || text.includes('ill') || text.includes('medical')) {
+                return 'sick';
+            } else if (text.includes('vacation') || text.includes('holiday') || text.includes('pto')) {
+                return 'vacation';
+            } else {
+                return 'other';
+            }
+        }
+
+        async function checkAbsenceExists(employeeId, date) {
+            if (!employeeId) return false;
+            
+            const existingAbsence = absences.find(a => 
+                a.employee_id === employeeId && a.date === date
+            );
+            return !!existingAbsence;
+        }
+
+        function updatePendingSyncTable() {
+            const tbody = document.getElementById('pendingSyncItems');
+            
+            if (pendingCalendarEvents.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No pending items</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = '';
+            pendingCalendarEvents.forEach(event => {
+                const row = `
+                    <tr>
+                        <td>${event.date}</td>
+                        <td>${event.title}</td>
+                        <td>${event.employee ? event.employee.name : 'Unknown'}</td>
+                        <td><span class="badge badge-${event.type === 'vacation' ? 'success' : event.type === 'sick' ? 'warning' : 'danger'}">${event.type}</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="syncSingleEvent('${event.id}')">Sync</button>
+                            <button class="btn btn-sm btn-secondary" onclick="skipEvent('${event.id}')">Skip</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        async function syncSingleEvent(eventId) {
+            const event = pendingCalendarEvents.find(e => e.id === eventId);
+            if (!event || !event.employee) return;
+            
+            try {
+                // Add to database
+                await addAbsenceFromCalendar(event.employee.id, event.type, event.date, `Synced from Google Calendar: ${event.title}`);
+                
+                // Remove from pending
+                pendingCalendarEvents = pendingCalendarEvents.filter(e => e.id !== eventId);
+                updatePendingSyncTable();
+                
+                // Add to sync history
+                addToSyncHistory('Calendar → Database', event.title, 'Success');
+                
+                showUpdateNotification(`Synced absence for ${event.employee.name}`);
+                
+            } catch (error) {
+                console.error('Error syncing event:', error);
+                addToSyncHistory('Calendar → Database', event.title, 'Failed');
+            }
+        }
+
+        async function syncAllPending() {
+            for (const event of pendingCalendarEvents) {
+                if (event.employee) {
+                    await syncSingleEvent(event.id);
+                }
+            }
+        }
+
+        function skipEvent(eventId) {
+            pendingCalendarEvents = pendingCalendarEvents.filter(e => e.id !== eventId);
+            updatePendingSyncTable();
+        }
+
+        function clearPending() {
+            pendingCalendarEvents = [];
+            updatePendingSyncTable();
+        }
+
+        async function addAbsenceFromCalendar(employeeId, type, date, notes) {
+            // Update employee totals
+            const employee = employees.find(e => e.id === employeeId);
+            if (!employee) return;
+            
+            const updates = {
+                vacation_days: employee.vacation_days || 0,
+                sick_days: employee.sick_days || 0,
+                other_days: employee.other_days || 0
+            };
+            
+            if (type === 'vacation') {
+                updates.vacation_days += 1;
+            } else if (type === 'sick') {
+                updates.sick_days += 1;
+            } else {
+                updates.other_days += 1;
+            }
+            
+            // Update employee in database
+            await fetch(`${SUPABASE_URL}/rest/v1/employees?id=eq.${employeeId}`, {
+                method: 'PATCH',
+                headers: {
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(updates)
+            });
+            
+            // Add absence record
+            await fetch(`${SUPABASE_URL}/rest/v1/absences`, {
+                method: 'POST',
+                headers: {
+                    'apikey': SUPABASE_ANON_KEY,
+                    'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    employee_id: employeeId,
+                    type: type,
+                    date: date,
+                    notes: notes
+                })
+            });
+            
+            // Reload data
+            await loadAllData();
+            updateAllDisplays();
+        }
+
+        async function createCalendarEvent(employee, type, date, notes) {
+            if (!selectedCalendarId) return;
+            
+            try {
+                const event = {
+                    'summary': `${employee.name} - ${type}`,
+                    'description': notes || `Absence record for ${employee.name}`,
+                    'start': {
+                        'date': date
+                    },
+                    'end': {
+                        'date': date
+                    },
+                    'colorId': type === 'vacation' ? '10' : type === 'sick' ? '5' : '11'
+                };
+                
+                const response = await gapi.client.calendar.events.insert({
+                    'calendarId': selectedCalendarId,
+                    'resource': event
+                });
+                
+                addToSyncHistory('Database → Calendar', `${employee.name} - ${type}`, 'Success');
+                console.log('Calendar event created:', response);
+                
+            } catch (error) {
+                console.error('Error creating calendar event:', error);
+                addToSyncHistory('Database → Calendar', `${employee.name} - ${type}`, 'Failed');
+            }
+        }
+
+        function addToSyncHistory(direction, event, status) {
+            const time = new Date().toLocaleTimeString();
+            syncHistory.unshift({ time, direction, event, status });
+            
+            // Keep only last 20 items
+            if (syncHistory.length > 20) {
+                syncHistory = syncHistory.slice(0, 20);
+            }
+            
+            updateSyncHistoryTable();
+        }
+
+        function updateSyncHistoryTable() {
+            const tbody = document.getElementById('syncHistory');
+            
+            if (syncHistory.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">No sync history yet</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = '';
+            syncHistory.forEach(item => {
+                const row = `
+                    <tr>
+                        <td>${item.time}</td>
+                        <td>${item.direction}</td>
+                        <td>${item.event}</td>
+                        <td><span class="badge badge-${item.status === 'Success' ? 'success' : 'danger'}">${item.status}</span></td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        // Modify the existing addAbsence function to also create calendar event
+        const originalAddAbsence = addAbsence;
+        addAbsence = async function() {
+            await originalAddAbsence();
+            
+            // If Google Calendar is connected and auto-sync is enabled, create calendar event
+            if (selectedCalendarId && document.getElementById('autoSync')?.checked) {
+                const employeeId = parseInt(document.getElementById('absenceEmployee').value);
+                const type = document.getElementById('absenceType').value;
+                const startDate = document.getElementById('startDate').value;
+                const notes = document.getElementById('absenceNotes').value;
+                
+                if (employeeId && startDate) {
+                    const employee = employees.find(e => e.id === employeeId);
+                    if (employee) {
+                        await createCalendarEvent(employee, type, startDate, notes);
+                    }
+                }
+            }
+        };
+
+        // Set up periodic calendar sync
+        setInterval(() => {
+            if (selectedCalendarId && document.getElementById('autoSync')?.checked) {
+                checkForCalendarEvents();
+            }
+        }, 60000); // Check every minute
+    </script>
+</body>
+</html>
